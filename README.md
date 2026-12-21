@@ -67,6 +67,10 @@ folder, because the app really renames the files.
 | Spaces in payee | Keep spaces, or replace them with `_` or `-`, or remove them |
 | Use OCR | Read scanned receipts with Tesseract |
 
+**Transaction Type list:** the choices are in `TRANSACTION_TYPES` near the
+top of `receipt_renamer.py`. Edit that list to change them. Types you type
+in the app that aren't on the list are remembered in the settings file.
+
 Settings are saved in `.receipt_renamer.json` in your home folder.
 The table rows are **not** saved: copy them to your spreadsheet before
 closing. The app reminds you.

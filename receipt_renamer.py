@@ -28,7 +28,44 @@ import receipt_parser as rp
 APP_TITLE = "Receipt Renamer"
 SETTINGS_FILE = Path.home() / ".receipt_renamer.json"
 COLUMNS = ("Date", "Amount", "Payee", "Transaction Type", "Notes")
-DEFAULT_TYPES = ["Expense", "Income", "Refund", "Transfer", "Reimbursable", "Business", "Personal"]
+# The Transaction Type choices. Edit this list to change them.
+# Types you type in the app that aren't here are saved as "custom_types" in the settings file.
+TRANSACTION_TYPES = [
+    "Banking fee",
+    "Books & publications",
+    "Capital / Equipment",
+    "Cellphone",
+    "Clinical Overhead",
+    "CME",
+    "CME accomodations",
+    "CME food",
+    "CME travel",
+    "Computer equipment",
+    "Corporate expense",
+    "Dues",
+    "ERROR",
+    "Gift",
+    "Insurance",
+    "Interest on business loans",
+    "Internet",
+    "Invest",
+    "Investment Fee",
+    "Loan",
+    "Meals and Entertainment",
+    "Medical equipment",
+    "Office expenses",
+    "Pager",
+    "PERSONAL INCOME",
+    "Private health service plan premiums",
+    "Professional fees",
+    "REFUND",
+    "REIMBURSE",
+    "Rent",
+    "Subscriptions",
+    "Tax - Corp Income",
+    "Tax - PAYROLL remit",
+    "Work travel",
+]
 
 
 def load_settings() -> dict:
@@ -38,13 +75,14 @@ def load_settings() -> dict:
         "spaces": " ",
         "use_ocr": True,
         "include_header": False,
-        "types": DEFAULT_TYPES,
+        "custom_types": [],
         "last_dir": str(Path.home()),
     }
     try:
         defaults.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
     except Exception:
         pass
+    defaults.pop("types", None)  # older versions saved the whole list here; the list now lives in the code
     return defaults
 
 
@@ -175,7 +213,7 @@ class App(tk.Tk):
         row(1, "Amount", self.cb_amount, "pick another if wrong")
         self.ent_payee = ttk.Entry(ef, textvariable=self.var_payee)
         row(2, "Payee", self.ent_payee)
-        self.cb_type = ttk.Combobox(ef, textvariable=self.var_type, values=self.settings["types"])
+        self.cb_type = ttk.Combobox(ef, textvariable=self.var_type, values=self._type_choices(), height=18, width=38)
         row(3, "Transaction Type", self.cb_type, "type a new one to add it")
         self.ent_notes = ttk.Entry(ef, textvariable=self.var_notes)
         row(4, "Notes", self.ent_notes)
@@ -460,6 +498,9 @@ class App(tk.Tk):
         it = self.current
         if not it or it.status not in ("ready", "skipped"):
             return
+        canon = {x.casefold(): x for x in self._type_choices()}.get(self.var_type.get().strip().casefold())
+        if canon:
+            self.var_type.set(canon)  # "cme" -> "CME", so spreadsheet categories match exactly
         self._store_fields()
         self._remember_type(self.var_type.get().strip())
         row_iid = None
@@ -492,10 +533,13 @@ class App(tk.Tk):
         self._next_item()
 
     def _remember_type(self, t: str):
-        if t and t not in self.settings["types"]:
-            self.settings["types"].append(t)
-            self.cb_type["values"] = self.settings["types"]
+        if t and t.casefold() not in {x.casefold() for x in self._type_choices()}:
+            self.settings["custom_types"].append(t)
+            self.cb_type["values"] = self._type_choices()
             save_settings(self.settings)
+
+    def _type_choices(self) -> list[str]:
+        return TRANSACTION_TYPES + [t for t in self.settings["custom_types"] if t not in TRANSACTION_TYPES]
 
     def skip_current(self):
         if self.current and self.current.status == "ready":
