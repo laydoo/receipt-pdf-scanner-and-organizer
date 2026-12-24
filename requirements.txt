@@ -1,5 +1,5 @@
-pypdf>=4.0
+pypdf==7.4.2
 # Optional, only needed to read scanned (image-only) receipts:
-pypdfium2>=4.0
-pytesseract>=0.3.10
-Pillow>=10.0
+pypdfium2==5.15.2
+pytesseract==0.3.13
+pillow==13.0.0

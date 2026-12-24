@@ -1,7 +1,9 @@
 #!/bin/bash
+set -euo pipefail
 cd "$(dirname "$0")"
-if [ ! -d .venv ]; then
-  echo "First run: setting up..."
-  python3 -m venv .venv && .venv/bin/python -m pip install -q -r requirements.txt
+if [ ! -x .venv/bin/python ] || ! .venv/bin/python -c "import pypdf" 2>/dev/null; then
+  echo "First run: setting up local Python environment..."
+  python3 -m venv .venv
+  .venv/bin/python -m pip install -q -r requirements.txt
 fi
-.venv/bin/python receipt_renamer.py "$@"
+exec .venv/bin/python receipt_renamer.py "$@"

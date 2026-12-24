@@ -1,84 +1,78 @@
 # Receipt Renamer
 
-A small desktop app that reads PDF receipts, renames each file to
-`YYYY-MM-DD_Payee.PDF`, and builds rows you can paste into a spreadsheet
-with these columns: **Date · Amount · Payee · Transaction Type · Notes**.
+A local desktop app that reads PDF receipts, renames each file in-place to
+`YYYY-MM-DD_Payee.PDF`, and builds rows you can paste directly into your
+Cashflow spreadsheet with columns: **Date · Amount · Payee · Type · Acct · Note**.
 
-**Everything stays on your computer.** The app makes no internet
-connections. Text is read from the PDF on your machine, OCR (for scanned
-receipts) uses Tesseract installed on your machine, and the rows go to
-your own clipboard.
+**Everything stays on your computer.** The app makes zero network calls at
+runtime. PDF text extraction and optional Tesseract OCR run strictly locally,
+settings are stored with owner-only permissions (`0600`) without any receipt
+data, and exported TSV/CSV cells are guarded against spreadsheet formula
+injection.
+
+## Project Layout
+
+- `receipt_renamer.py` — desktop entrypoint
+- `profiles.example.json` — category profiles (`Corporate`, `Personal`, `Real Estate`) with a blank account list; copy it to `profiles.json` for your own accounts and card hints (see below)
+- `receipt_app/models.py` — declarative column schema (`FIELDS`) and dataclasses
+- `receipt_app/config.py` — local settings & profile loading/saving
+- `receipt_app/parser.py` — local PDF text extraction, cached Tesseract OCR, and date/amount/payee/account extractors
+- `receipt_app/organizer.py` — filename sanitization, collision handling, safe rename, and case-safe undo
+- `receipt_app/exporter.py` — formula-safe TSV clipboard & CSV export
+- `receipt_app/ui.py` — Tkinter GUI
+- `tests/test_receipt_app.py` — automated unit tests
 
 ## Install (one time)
 
-1. Install **Python 3.10 or newer** from python.org.
-   On Windows, tick "Add python.exe to PATH" in the installer.
-   On a Mac, use the python.org installer: it includes the window toolkit the app needs.
-2. *Optional, for scanned or photographed receipts:* install **Tesseract OCR**.
-   - Windows: the installer from the UB-Mannheim Tesseract project
-     (tick "Add to PATH", or install it to the default folder)
+1. Install **Python 3.11 or newer** from python.org.
+   - Windows: tick "Add python.exe to PATH".
+   - Mac: use the python.org installer (includes Tk).
+2. *Optional, for scanned receipts:* install **Tesseract OCR**:
    - Mac: `brew install tesseract`
+   - Windows: UB-Mannheim Tesseract installer
    - Linux: `sudo apt install tesseract-ocr`
 
-   Without Tesseract the app still works for normal PDFs that contain text.
-   For scanned receipts you would type the details in yourself.
+   Without Tesseract the app still works for normal PDFs that contain text;
+   for scanned receipts you type the details in yourself.
 
 ## Run
 
+- **Mac:** double-click `run_mac.command` (first time: right-click → Open)
 - **Windows:** double-click `run_windows.bat`
-- **Mac:** double-click `run_mac.command`. The first time, right-click it and
-  choose Open, because macOS blocks downloaded scripts.
-- **Any system:** `pip install -r requirements.txt`, then `python receipt_renamer.py`
+- **Command line:** `pip install -r requirements.txt && python receipt_renamer.py`
 
-The first launch sets up a private `.venv` folder next to the app. That
-step downloads the Python libraries from PyPI once. Your receipts are
-never sent anywhere.
+First launch creates a local `.venv` and installs the pinned packages in
+`requirements.txt`. Once set up, launches make no network calls.
 
-You can try it on the made-up receipts in `samples/`. Use a copy of the
-folder, because the app really renames the files.
+To try it, use a **copy** of the `samples/` folder: the app really renames files.
 
 ## How to use it
 
-1. Click **Open PDF receipts…** and pick one or more PDFs.
-2. For each receipt the app fills in **Date**, **Amount** and **Payee**.
-   If a guess is wrong, use the dropdown arrow to see other dates and
-   amounts it found, or type over it. The receipt's text appears on the
-   right so you can check it.
-3. Fill in **Transaction Type** (pick one, or type a new one; it's
-   remembered) and **Notes**.
-4. Check the **Rename preview**. It shows the current and new name. If a
-   file with the new name already exists, it adds " (2)" so nothing is
-   overwritten.
-5. Click **✓ Rename & add row** (or press Enter). The original file is
-   renamed in its own folder and a row is added to the table. Use
-   **↶ Undo rename** if you change your mind. **Add row only** adds the row
-   without renaming the file.
-6. Click **📋 Copy all rows**, click the first empty cell under your
-   spreadsheet's *Date* column, and paste. Each value lands in its own
-   column. Tick **Include header row** if you want column titles too.
-   Double-click any cell in the table to edit it before copying.
+1. Choose your **Profile** (`Corporate`, `Personal`, or `Real Estate`) in the top bar.
+2. Click **Open PDF receipts…** and select one or more PDFs.
+3. Review **Date**, **Amount**, **Payee**, **Type**, **Acct** (auto-guessed when card last-4 digits match `profiles.json`), and **Note**.
+4. Check the **Rename preview** and click **✓ Rename & add row** (or press Enter).
+   - Original files are renamed in their own folder; duplicates get ` (2)` so nothing is overwritten.
+   - Use **↶ Undo rename** to revert the last rename, or **Add row only** to keep the filename unchanged.
+5. Click **📋 Copy all rows** and paste into the first empty cell under `Date` in your spreadsheet.
 
-### Settings (top bar, remembered between runs)
+### Your accounts and categories (`profiles.json`)
 
-| Setting | What it does |
-|---|---|
-| Date order | How to read ambiguous dates like 04/09/2025: MM/DD (US) or DD/MM |
-| Extension | `.PDF` (as requested) or `.pdf` |
-| Spaces in payee | Keep spaces, or replace them with `_` or `-`, or remove them |
-| Use OCR | Read scanned receipts with Tesseract |
+The app reads `profiles.json` if it exists, otherwise `profiles.example.json`.
 
-**Transaction Type list:** the choices are in `TRANSACTION_TYPES` near the
-top of `receipt_renamer.py`. Edit that list to change them. Types you type
-in the app that aren't on the list are remembered in the settings file.
+1. Copy `profiles.example.json` to `profiles.json` in the same folder.
+2. Put your own accounts in `accounts`, and map card last-4 digits to them in
+   `account_hints`, e.g. `"1234": "Visa 1234"`. Receipts that print the card
+   masked (`****1234`, `XXXX1234`) or as "ending in 1234" then fill **Acct**
+   automatically.
+3. Edit the category lists under `profiles` if you like.
 
-Settings are saved in `.receipt_renamer.json` in your home folder.
-The table rows are **not** saved: copy them to your spreadsheet before
-closing. The app reminds you.
+`profiles.json` is listed in `.gitignore`, so your card digits and account
+names stay on your computer and are never committed to GitHub. Any new Type
+or Acct typed in the app is also remembered in `~/.receipt_renamer.json`.
 
-## Limits
+## Running tests
 
-Detection is rule-based, not perfect. It handles common layouts (TOTAL /
-Amount due / Grand total lines, most date formats, the business name at
-the top). Always look at the preview before renaming. Rows go to the
-clipboard as tab-separated text, which Excel, Google Sheets, Numbers and
-LibreOffice all paste into separate columns.
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
