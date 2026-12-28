@@ -94,6 +94,7 @@ class AppSettings:
     last_dir: str = field(default_factory=lambda: str(Path.home()))
     custom_types_by_profile: dict[str, list[str]] = field(default_factory=dict)
     custom_accounts: list[str] = field(default_factory=list)
+    text_size: str = "Normal"  # Small | Normal | Large | Extra large
 
     def custom_types_for(self, profile: str) -> list[str]:
         return self.custom_types_by_profile.setdefault(profile, [])
@@ -129,6 +130,7 @@ def load_settings(path: Path = SETTINGS_FILE, default_profile: str = "Corporate"
         "include_header",
         "profile",
         "last_dir",
+        "text_size",
     ):
         if key in raw:
             setattr(settings, key, raw[key])

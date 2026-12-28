@@ -20,6 +20,7 @@ injection.
 - `receipt_app/organizer.py` — filename sanitization, collision handling, safe rename, and case-safe undo
 - `receipt_app/exporter.py` — formula-safe TSV clipboard & CSV export
 - `receipt_app/ui.py` — Tkinter GUI
+- `receipt_app/theme.py` — charcoal colour theme and text sizes (edit colours here)
 - `tests/test_receipt_app.py` — automated unit tests
 
 ## Install (one time)
@@ -55,6 +56,9 @@ To try it, use a **copy** of the `samples/` folder: the app really renames files
    - Original files are renamed in their own folder; duplicates get ` (2)` so nothing is overwritten.
    - Use **↶ Undo rename** to revert the last rename, or **Skip** to leave a receipt as it is.
 5. Click **Copy all rows** and paste into the first empty cell under `Date` in your spreadsheet.
+
+**Text size:** use the **Text size** drop-down or **A− / A+** at the top right, or press
+Ctrl/Cmd **+** and **−** (Ctrl/Cmd **0** resets). The window grows to fit, and your choice is remembered.
 
 ### Your accounts and categories (`profiles.json`)
 

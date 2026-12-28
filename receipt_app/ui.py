@@ -14,7 +14,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import config, exporter, organizer, parser
+from . import config, exporter, organizer, parser, theme
 from .models import (
     COLUMNS,
     FIELDS,
@@ -25,8 +25,6 @@ from .models import (
 )
 
 APP_TITLE = "Receipt Renamer"
-ACCENT = "#2f6f3e"          # green used for the main action buttons
-ACCENT_ACTIVE = "#275c33"   # same green, slightly darker on hover/press
 EDITABLE_STATUSES = ("ready", "skipped")
 
 
@@ -43,6 +41,10 @@ class App(tk.Tk):
         self.settings = config.load_settings(default_profile=self.profiles.default_profile)
         if self.settings.profile not in self.profiles.profiles:
             self.settings.profile = self.profiles.default_profile
+        if self.settings.text_size not in theme.TEXT_SIZES:
+            self.settings.text_size = "Normal"
+        self.fonts = theme.Fonts(self)
+        self._base_size = (1220, 800)
 
         self.items: list[ReceiptItem] = []
         self.current: ReceiptItem | None = None
@@ -57,6 +59,8 @@ class App(tk.Tk):
 
         self._build_style()
         self._build_ui()
+        # Open large enough for everything at the saved text size.
+        self.after(50, lambda: self._fit_window(theme.TEXT_SIZES[self.settings.text_size]))
         self._refresh_ocr_status()
         self.after(100, self._poll_results)
 
@@ -65,29 +69,9 @@ class App(tk.Tk):
 
     # ------------------------------------------------------------------ UI
     def _build_style(self) -> None:
-        style = ttk.Style(self)
-        # "clam" on every system: the native Mac and Windows button styles ignore
-        # colours, so the green action buttons would only show on Linux.
-        if "clam" in style.theme_names():
-            style.theme_use("clam")
-        style.configure("Preview.TLabel", font=("TkFixedFont", 12, "bold"))
-        style.configure("Old.TLabel", foreground="#666")
-        style.configure("Warn.TLabel", foreground="#b45309")
-        style.configure("Ok.TLabel", foreground="#15803d")
-        style.configure("Accent.TButton", font=("TkDefaultFont", 10, "bold"),
-                        background=ACCENT, foreground="#ffffff", bordercolor=ACCENT,
-                        lightcolor=ACCENT, darkcolor=ACCENT, focuscolor="#ffffff")
-        style.map(
-            "Accent.TButton",
-            background=[("disabled", "#e3e2de"), ("pressed", ACCENT_ACTIVE), ("active", ACCENT_ACTIVE)],
-            foreground=[("disabled", "#8a8985")],
-            bordercolor=[("disabled", "#b5b3ad")],
-            lightcolor=[("disabled", "#e3e2de"), ("active", ACCENT_ACTIVE)],
-            darkcolor=[("disabled", "#e3e2de"), ("active", ACCENT_ACTIVE)],
-        )
-        # Larger variants for the two main buttons: Open receipts and Copy all rows.
-        style.configure("Big.Accent.TButton", font=("TkDefaultFont", 13, "bold"), padding=(18, 7))
-        style.configure("Mid.Accent.TButton", font=("TkDefaultFont", 11, "bold"), padding=(14, 5))
+        self.style = ttk.Style(self)
+        self.fonts.apply(theme.TEXT_SIZES[self.settings.text_size])
+        theme.apply_theme(self, self.style, self.fonts)
 
     def _add_combo(
         self,
@@ -113,8 +97,24 @@ class App(tk.Tk):
         ttk.Label(
             header_bar,
             text="   🔒 Runs only on this computer. Nothing is uploaded.",
-            foreground="#15803d",
+            foreground=theme.OK,
         ).pack(side="left")
+
+        # Text size: drop-down plus a joined A- / A+ pair (also Ctrl/Cmd + and -).
+        size_pair = ttk.Frame(header_bar)
+        size_pair.pack(side="right")
+        self.btn_larger = ttk.Button(size_pair, text="A+", width=3, style="Small.TButton",
+                                     command=lambda: self.step_text_size(1))
+        self.btn_larger.pack(side="right")
+        self.btn_smaller = ttk.Button(size_pair, text="A\u2212", width=3, style="Small.TButton",
+                                      command=lambda: self.step_text_size(-1))
+        self.btn_smaller.pack(side="right")
+        self.var_text_size = tk.StringVar(value=self.settings.text_size)
+        cb_size = ttk.Combobox(header_bar, textvariable=self.var_text_size, values=theme.SIZE_NAMES,
+                               width=11, state="readonly")
+        cb_size.pack(side="right", padx=(4, 4))
+        cb_size.bind("<<ComboboxSelected>>", lambda _e: self.set_text_size(self.var_text_size.get()))
+        ttk.Label(header_bar, text="Text size:").pack(side="right")
 
         # ---- settings bar
         settings_bar = ttk.Frame(self, padding=(10, 0, 10, 6))
@@ -217,7 +217,7 @@ class App(tk.Tk):
 
         # extracted text
         tf = ttk.Labelframe(main, text="Text found on the receipt", padding=6)
-        self.txt = tk.Text(tf, wrap="word", width=40, height=10, font=("TkFixedFont", 9))
+        self.txt = tk.Text(tf, wrap="word", width=40, height=10, font=self.fonts.receipt)
         sb = ttk.Scrollbar(tf, command=self.txt.yview)
         self.txt.configure(yscrollcommand=sb.set, state="disabled")
         sb.pack(side="right", fill="y")
@@ -228,7 +228,7 @@ class App(tk.Tk):
         col_summary = " · ".join(COLUMNS)
         sf = ttk.Labelframe(self, text=f"Spreadsheet rows ({col_summary})", padding=6)
         sf.pack(fill="both", expand=False, padx=10, pady=(8, 10))
-        self.table = ttk.Treeview(sf, columns=COLUMNS, show="headings", height=5, selectmode="extended")
+        self.table = ttk.Treeview(sf, columns=COLUMNS, show="headings", height=4, selectmode="extended")
         for spec in FIELDS:
             self.table.heading(spec.label, text=spec.label)
             self.table.column(spec.label, width=spec.width, anchor=spec.anchor)
@@ -256,6 +256,13 @@ class App(tk.Tk):
 
         self.bind_all("<Control-o>", lambda _e: self.open_files())
         self.bind_all("<Command-o>", lambda _e: self.open_files())
+        for mod in ("Control", "Command"):
+            for key in ("plus", "equal", "KP_Add"):
+                self.bind_all(f"<{mod}-{key}>", lambda _e: self.step_text_size(1))
+            for key in ("minus", "KP_Subtract"):
+                self.bind_all(f"<{mod}-{key}>", lambda _e: self.step_text_size(-1))
+            self.bind_all(f"<{mod}-0>", lambda _e: self.set_text_size("Normal"))
+        self._update_size_buttons()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._update_preview()
 
@@ -272,6 +279,41 @@ class App(tk.Tk):
     def _refresh_choice_lists(self) -> None:
         self.widgets["ttype"]["values"] = self._type_choices()
         self.widgets["acct"]["values"] = self._acct_choices()
+
+    # ------------------------------------------------------------ text size
+    def set_text_size(self, name: str) -> None:
+        if name not in theme.TEXT_SIZES:
+            return
+        factor = theme.TEXT_SIZES[name]
+        self.settings.text_size = name
+        self.var_text_size.set(name)
+        self.fonts.apply(factor)
+        self.style.configure("Treeview", rowheight=self.fonts.row_height())
+        config.save_settings(self.settings)
+        self._update_size_buttons()
+        self._fit_window(factor)
+
+    def step_text_size(self, delta: int) -> None:
+        names = theme.SIZE_NAMES
+        i = names.index(self.settings.text_size) + delta
+        self.set_text_size(names[max(0, min(len(names) - 1, i))])
+
+    def _update_size_buttons(self) -> None:
+        i = theme.SIZE_NAMES.index(self.settings.text_size)
+        self.btn_smaller.configure(state="disabled" if i == 0 else "normal")
+        self.btn_larger.configure(state="disabled" if i == len(theme.SIZE_NAMES) - 1 else "normal")
+
+    def _fit_window(self, factor: float) -> None:
+        """Grow the window so larger text still fits; never shrink what the user chose."""
+        self.update_idletasks()
+        bw, bh = self._base_size
+        want_w = max(self.winfo_width(), int(bw * factor), self.winfo_reqwidth())
+        want_h = max(self.winfo_height(), int(bh * factor), self.winfo_reqheight())
+        want_w = min(want_w, self.winfo_screenwidth() - 40)
+        want_h = min(want_h, self.winfo_screenheight() - 80)
+        self.minsize(min(int(980 * factor), want_w), min(int(660 * factor), want_h))
+        if (want_w, want_h) != (self.winfo_width(), self.winfo_height()):
+            self.geometry(f"{want_w}x{want_h}")
 
     def _settings_changed(self, reparse: bool = False, profile_changed: bool = False) -> None:
         self.settings.profile = self.var_profile.get()
@@ -386,7 +428,7 @@ class App(tk.Tk):
         self.queue_list.delete(0, "end")
         for it in self.items:
             self.queue_list.insert("end", f" {self.ICONS[it.status]}  {it.path.name}")
-            color = {"renamed": "#15803d", "skipped": "#888", "error": "#b91c1c"}.get(it.status)
+            color = {"renamed": theme.OK, "skipped": theme.SKIPPED, "error": theme.ERROR}.get(it.status)
             if color:
                 self.queue_list.itemconfig("end", foreground=color)
         if sel is not None:
