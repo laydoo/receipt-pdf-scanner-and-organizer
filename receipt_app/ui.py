@@ -25,6 +25,8 @@ from .models import (
 )
 
 APP_TITLE = "Receipt Renamer"
+ACCENT = "#2f6f3e"          # green used for the main action buttons
+ACCENT_ACTIVE = "#275c33"   # same green, slightly darker on hover/press
 EDITABLE_STATUSES = ("ready", "skipped")
 
 
@@ -64,13 +66,28 @@ class App(tk.Tk):
     # ------------------------------------------------------------------ UI
     def _build_style(self) -> None:
         style = ttk.Style(self)
-        if "clam" in style.theme_names() and sys.platform.startswith("linux"):
+        # "clam" on every system: the native Mac and Windows button styles ignore
+        # colours, so the green action buttons would only show on Linux.
+        if "clam" in style.theme_names():
             style.theme_use("clam")
         style.configure("Preview.TLabel", font=("TkFixedFont", 12, "bold"))
         style.configure("Old.TLabel", foreground="#666")
         style.configure("Warn.TLabel", foreground="#b45309")
         style.configure("Ok.TLabel", foreground="#15803d")
-        style.configure("Accent.TButton", font=("TkDefaultFont", 10, "bold"))
+        style.configure("Accent.TButton", font=("TkDefaultFont", 10, "bold"),
+                        background=ACCENT, foreground="#ffffff", bordercolor=ACCENT,
+                        lightcolor=ACCENT, darkcolor=ACCENT, focuscolor="#ffffff")
+        style.map(
+            "Accent.TButton",
+            background=[("disabled", "#e3e2de"), ("pressed", ACCENT_ACTIVE), ("active", ACCENT_ACTIVE)],
+            foreground=[("disabled", "#8a8985")],
+            bordercolor=[("disabled", "#b5b3ad")],
+            lightcolor=[("disabled", "#e3e2de"), ("active", ACCENT_ACTIVE)],
+            darkcolor=[("disabled", "#e3e2de"), ("active", ACCENT_ACTIVE)],
+        )
+        # Larger variants for the two main buttons: Open receipts and Copy all rows.
+        style.configure("Big.Accent.TButton", font=("TkDefaultFont", 13, "bold"), padding=(18, 7))
+        style.configure("Mid.Accent.TButton", font=("TkDefaultFont", 11, "bold"), padding=(14, 5))
 
     def _add_combo(
         self,
@@ -92,7 +109,7 @@ class App(tk.Tk):
         # ---- header bar
         header_bar = ttk.Frame(self, padding=(10, 8))
         header_bar.pack(fill="x")
-        ttk.Button(header_bar, text="Open PDF receipts…", command=self.open_files, style="Accent.TButton").pack(side="left")
+        ttk.Button(header_bar, text="Open receipts", command=self.open_files, style="Big.Accent.TButton").pack(side="left")
         ttk.Label(
             header_bar,
             text="   🔒 Runs only on this computer. Nothing is uploaded.",
@@ -191,13 +208,11 @@ class App(tk.Tk):
         bf.grid(row=preview_row + 1, column=0, columnspan=3, sticky="ew", pady=(6, 0))
         self.btn_rename = ttk.Button(bf, text="✓ Rename & add row", style="Accent.TButton", command=self.commit_rename)
         self.btn_rename.pack(side="left")
-        self.btn_rowonly = ttk.Button(bf, text="Add row only", command=lambda: self.commit_rename(rename=False))
-        self.btn_rowonly.pack(side="left", padx=6)
-        ttk.Button(bf, text="Skip", width=6, command=self.skip_current).pack(side="left")
+        ttk.Button(bf, text="Skip", width=6, command=self.skip_current).pack(side="left", padx=6)
         self.btn_undo = ttk.Button(bf, text="↶ Undo rename", command=self.undo_rename, state="disabled")
         self.btn_undo.pack(side="right")
 
-        self.lbl_status = ttk.Label(ef, text="Open one or more PDF receipts to begin.", style="Old.TLabel", wraplength=560)
+        self.lbl_status = ttk.Label(ef, text="Click Open receipts to begin.", style="Old.TLabel", wraplength=560)
         self.lbl_status.grid(row=preview_row + 2, column=0, columnspan=3, sticky="w", pady=(10, 0))
 
         # extracted text
@@ -213,7 +228,7 @@ class App(tk.Tk):
         col_summary = " · ".join(COLUMNS)
         sf = ttk.Labelframe(self, text=f"Spreadsheet rows ({col_summary})", padding=6)
         sf.pack(fill="both", expand=False, padx=10, pady=(8, 10))
-        self.table = ttk.Treeview(sf, columns=COLUMNS, show="headings", height=6, selectmode="extended")
+        self.table = ttk.Treeview(sf, columns=COLUMNS, show="headings", height=5, selectmode="extended")
         for spec in FIELDS:
             self.table.heading(spec.label, text=spec.label)
             self.table.column(spec.label, width=spec.width, anchor=spec.anchor)
@@ -228,7 +243,7 @@ class App(tk.Tk):
 
         tb = ttk.Frame(sf)
         tb.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-        ttk.Button(tb, text="📋 Copy all rows", style="Accent.TButton", command=lambda: self.copy_rows(False)).pack(side="left")
+        ttk.Button(tb, text="Copy all rows", style="Mid.Accent.TButton", command=lambda: self.copy_rows(False)).pack(side="left")
         ttk.Button(tb, text="Copy selected", command=lambda: self.copy_rows(True)).pack(side="left", padx=6)
         self.var_header = tk.BooleanVar(value=self.settings.include_header)
         ttk.Checkbutton(
@@ -492,7 +507,6 @@ class App(tk.Tk):
                 can_rename = False
 
         self.btn_rename.configure(state="normal" if can_rename else "disabled")
-        self.btn_rowonly.configure(state="normal" if can_edit else "disabled")
         self.btn_undo.configure(state="normal" if self.undo_stack else "disabled")
 
     # -------------------------------------------------------------- commit

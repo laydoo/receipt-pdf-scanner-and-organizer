@@ -49,12 +49,12 @@ To try it, use a **copy** of the `samples/` folder: the app really renames files
 ## How to use it
 
 1. Choose your **Profile** (`Corporate`, `Personal`, or `Real Estate`) in the top bar.
-2. Click **Open PDF receipts…** and select one or more PDFs.
+2. Click **Open receipts** and select one or more PDFs.
 3. Review **Date**, **Amount**, **Payee**, **Type**, **Acct** (auto-guessed when card last-4 digits match `profiles.json`), and **Note**.
 4. Check the **Rename preview** and click **✓ Rename & add row** (or press Enter).
    - Original files are renamed in their own folder; duplicates get ` (2)` so nothing is overwritten.
-   - Use **↶ Undo rename** to revert the last rename, or **Add row only** to keep the filename unchanged.
-5. Click **📋 Copy all rows** and paste into the first empty cell under `Date` in your spreadsheet.
+   - Use **↶ Undo rename** to revert the last rename, or **Skip** to leave a receipt as it is.
+5. Click **Copy all rows** and paste into the first empty cell under `Date` in your spreadsheet.
 
 ### Your accounts and categories (`profiles.json`)
 
